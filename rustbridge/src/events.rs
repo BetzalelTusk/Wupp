@@ -9,6 +9,7 @@ use whatsapp_rust::wacore::types::presence::{ChatActivity, PresenceStatus, Recei
 use whatsapp_rust::wacore_binary::{Jid, JidExt};
 use whatsapp_rust::waproto::whatsapp as wa;
 
+use crate::client::current_pairing_profile;
 use crate::contacts_groups::{fetch_and_cache_avatar_if_needed, resolve_dm_chat_pair_local};
 use crate::jid_helpers::canonical_jid_str;
 use crate::meta_db::{clear_avatar_miss, get_contact_meta, list_contact_lid_pn_pairs, upsert_contact_meta};
@@ -32,10 +33,16 @@ async fn resolve_chat_alt_jid(client: &Client, jid: &Jid) -> String {
 pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, client: Arc<Client>) {
     match &*event {
         Event::PairingQrCode(qr) => {
+            let profile = current_pairing_profile();
+            let formatted = profile.format_qr_payload(&qr.code);
+            let timeout_secs = qr.timeout.as_secs().clamp(10, 120);
             runtime.emit_json(
                 "QR",
                 json!({
-                    "code": qr.code,
+                    "code": formatted,
+                    "timeoutSecs": timeout_secs,
+                    "pairingProfile": profile.wire_name(),
+                    "viewOnceCompatible": profile.is_view_once_compatible(),
                 }),
             );
         }
@@ -53,12 +60,15 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         Event::PairSuccess(ok) => {
             runtime.logged_in.store(true, Ordering::SeqCst);
             let own_jid = canonical_jid_str(&ok.id.to_string());
+            let profile = current_pairing_profile();
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
                     "state": "CONNECTED",
                     "ownJid": own_jid,
                     "isLoggedIn": true,
+                    "pairingProfile": profile.wire_name(),
+                    "primaryPlatform": ok.platform,
                 }),
             );
         }
@@ -134,14 +144,17 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.logged_in.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
-            runtime.emit_json(
-                "CONNECTION_STATE",
-                json!({
-                    "state": "LOGGED_OUT",
-                    "reason": format!("{:?}", out.reason),
-                    "isLoggedIn": false,
-                }),
-            );
+            if !runtime.shutting_down.load(Ordering::Acquire) {
+                runtime.emit_json(
+                    "CONNECTION_STATE",
+                    json!({
+                        "state": "LOGGED_OUT",
+                        "reason": format!("{:?}", out.reason),
+                        "isLoggedIn": false,
+                        "pairingProfile": current_pairing_profile().wire_name(),
+                    }),
+                );
+            }
         }
         Event::StreamReplaced(_) => {
             runtime.connected.store(false, Ordering::SeqCst);
@@ -614,6 +627,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                         "isUnavailableStub": true,
                         "viewOnceState": "AVAILABLE",
                         "reason": "",
+                        "pairingProfile": current_pairing_profile().wire_name(),
                     }),
                 );
             } else if !und.is_unavailable {
