@@ -8,7 +8,6 @@ use jni::objects::{GlobalRef, JObject, JValue};
 use jni::JavaVM;
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, Semaphore};
-use whatsapp_rust::bot::BotHandle;
 use whatsapp_rust::client::Client;
 use whatsapp_rust_sqlite_storage::SharedSqlite;
 
@@ -26,7 +25,6 @@ pub struct BridgeRuntime {
     pub files_dir: RwLock<String>,
     pub client: RwLock<Option<Arc<Client>>>,
     pub shared_db: RwLock<Option<SharedSqlite>>,
-    pub bot_handle: Mutex<Option<BotHandle>>,
     pub bot_abort: RwLock<Option<tokio::task::AbortHandle>>,
 
     pub shutting_down: AtomicBool,
@@ -42,6 +40,7 @@ pub struct BridgeRuntime {
     pub allow_doc: AtomicBool,
 
     pub auto_dl_sem: Arc<Semaphore>,
+    pub express_dl_sem: Arc<Semaphore>,
     pub download_inflight: Mutex<HashSet<String>>,
     pub wanted_media_ids: Mutex<HashSet<String>>,
     pub peer_media_req_ms: Mutex<HashMap<String, i64>>,
@@ -67,7 +66,7 @@ impl BridgeRuntime {
         }
 
         let rt = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(4)
             .thread_name("wupp-wa-rs")
             .enable_all()
             .build()
@@ -83,7 +82,6 @@ impl BridgeRuntime {
             files_dir: RwLock::new(String::new()),
             client: RwLock::new(None),
             shared_db: RwLock::new(None),
-            bot_handle: Mutex::new(None),
             bot_abort: RwLock::new(None),
             shutting_down: AtomicBool::new(false),
             connected: AtomicBool::new(false),
@@ -96,6 +94,7 @@ impl BridgeRuntime {
             allow_video: AtomicBool::new(false),
             allow_doc: AtomicBool::new(false),
             auto_dl_sem: Arc::new(Semaphore::new(4)),
+            express_dl_sem: Arc::new(Semaphore::new(6)),
             download_inflight: Mutex::new(HashSet::new()),
             wanted_media_ids: Mutex::new(HashSet::new()),
             peer_media_req_ms: Mutex::new(HashMap::new()),
@@ -333,6 +332,13 @@ impl BridgeRuntime {
     }
 }
 
+pub fn is_express_media_download(msg_type: &str, is_historical: bool, user_express: bool) -> bool {
+    !is_historical
+        && (user_express
+            || msg_type.eq_ignore_ascii_case("PTT")
+            || msg_type.eq_ignore_ascii_case("AUDIO"))
+}
+
 pub fn jitter_ms(min_ms: u64, max_ms: u64) -> Duration {
     if max_ms <= min_ms {
         return Duration::from_millis(min_ms);
@@ -413,5 +419,19 @@ fn pump_events(runtime: Arc<BridgeRuntime>, mut rx: mpsc::Receiver<(Cow<'static,
             let _ = env.exception_clear();
             log::error!("JNI callback error on {event_type}: {err}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_express_media_download;
+
+    #[test]
+    fn live_voice_notes_and_user_requests_use_express_lane() {
+        assert!(is_express_media_download("PTT", false, false));
+        assert!(is_express_media_download("AUDIO", false, false));
+        assert!(is_express_media_download("IMAGE", false, true));
+        assert!(!is_express_media_download("IMAGE", false, false));
+        assert!(!is_express_media_download("PTT", true, false));
     }
 }

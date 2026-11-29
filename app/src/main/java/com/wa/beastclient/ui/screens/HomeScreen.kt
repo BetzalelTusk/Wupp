@@ -133,6 +133,7 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
@@ -292,6 +293,9 @@ import com.wa.beastclient.ui.components.AccountSwitcherSheet
 import com.wa.beastclient.ui.components.GitHubFeedbackDialog
 import com.wa.beastclient.ui.components.GitHubFeedbackType
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.components.ChatLongPressBehavior
+import com.wa.beastclient.ui.components.ChatPeekPopupOverlay
+import com.wa.beastclient.ui.components.resolveChatLongPressBehavior
 import com.wa.beastclient.ui.components.ChatSelectionState
 import com.wa.beastclient.ui.components.DeliveryTickIcon
 import com.wa.beastclient.ui.components.FloatingChatSelectionMenuOverlay
@@ -496,6 +500,14 @@ fun HomeScreen(
     }
     var selectionOverflowExpanded by remember { mutableStateOf(false) }
     var pendingDeleteJids by remember { mutableStateOf<List<String>>(emptyList()) }
+    var peekChatTarget by remember { mutableStateOf<ChatEntity?>(null) }
+    val peekChat = remember(peekChatTarget, allChats) {
+        peekChatTarget?.let { target -> allChats.firstOrNull { it.jid == target.jid } ?: target }
+    }
+    var lastPeekChat by remember { mutableStateOf<ChatEntity?>(null) }
+    LaunchedEffect(peekChat) {
+        if (peekChat != null) lastPeekChat = peekChat
+    }
     val rowBoundsInRoot = remember { mutableStateMapOf<String, Rect>() }
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var overlaySizePx by remember { mutableStateOf(IntSize.Zero) }
@@ -650,10 +662,17 @@ fun HomeScreen(
     }
 
     LaunchedEffect(currentTab) {
+        if (peekChatTarget != null) {
+            peekChatTarget = null
+        }
         if (chatSelectionState.hasAnySelection) {
             chatSelectionState = ChatSelectionState()
             selectionOverflowExpanded = false
         }
+    }
+
+    BackHandler(enabled = peekChat != null) {
+        peekChatTarget = null
     }
 
     BackHandler(enabled = chatSelectionState.hasAnySelection) {
@@ -1369,11 +1388,16 @@ fun HomeScreen(
         }
         val handleLongClick: (ChatEntity) -> Unit = { chat ->
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            chatSelectionState = applyChatLongPress(
-                state = chatSelectionState,
-                target = chat,
-                allChatsByJid = mergedChatsByJid
-            )
+            when (resolveChatLongPressBehavior(stealth.chatPreviewOnLongPress, chatSelectionState.hasAnySelection)) {
+                ChatLongPressBehavior.PREVIEW -> peekChatTarget = chat
+                ChatLongPressBehavior.SELECT -> {
+                    chatSelectionState = applyChatLongPress(
+                        state = chatSelectionState,
+                        target = chat,
+                        allChatsByJid = mergedChatsByJid
+                    )
+                }
+            }
             selectionOverflowExpanded = false
         }
         val handleAvatarClick: (ChatEntity) -> Unit = { chat ->
@@ -1435,7 +1459,7 @@ fun HomeScreen(
                     HorizontalPager(
                         state = pagerState,
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !chatSelectionState.hasAnySelection,
+                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null,
                         key = { pageIndex -> resolveTabIdForPagerIndex(tabOrder, pageIndex) },
                         modifier = Modifier
                             .weight(1f)
@@ -2259,6 +2283,49 @@ fun HomeScreen(
             stealth = stealth,
             onDismiss = { showHomeCallingSetupDialog = false }
         )
+    }
+
+    AnimatedVisibility(
+        visible = peekChat != null,
+        enter = fadeIn(animationSpec = tween(durationMillis = if (isReducedMotion) 0 else 180)),
+        exit = fadeOut(animationSpec = tween(durationMillis = if (isReducedMotion) 0 else 140))
+    ) {
+        lastPeekChat?.let { activePeek ->
+            val recentPeekMessages by remember(activePeek.jid) {
+                viewModel.observeRecentMessages(activePeek.jid, limit = 20)
+            }.collectAsState(initial = emptyList())
+            ChatPeekPopupOverlay(
+                chat = activePeek,
+                recentMessagesDescending = recentPeekMessages,
+                showSeconds = showSeconds,
+                backdropState = backdropState,
+                classicMode = stealth.classicWhatsAppLook,
+                onDismiss = { peekChatTarget = null },
+                onOpenChat = {
+                    val jid = activePeek.jid
+                    peekChatTarget = null
+                    onOpenChat(jid)
+                },
+                onToggleUnread = {
+                    viewModel.setChatsUnreadLocal(listOf(activePeek.jid), activePeek.unreadCount == 0)
+                },
+                onTogglePin = { viewModel.togglePinChat(activePeek) },
+                onToggleMute = { viewModel.muteChats(listOf(activePeek.jid), !activePeek.isMuted) },
+                onToggleFavorite = { viewModel.toggleFavoriteChat(activePeek) },
+                onToggleArchive = { viewModel.archiveChats(listOf(activePeek.jid), !activePeek.isArchived) },
+                onSelectChat = {
+                    chatSelectionState = ChatSelectionState(singleTarget = activePeek)
+                },
+                onQuickControls = {
+                    peekChatTarget = null
+                    quickControlsChatTarget = activePeek
+                },
+                onDeleteChat = {
+                    peekChatTarget = null
+                    pendingDeleteJids = listOf(activePeek.jid)
+                }
+            )
+        }
     }
 }
 
@@ -5390,8 +5457,6 @@ private fun ToolsVaultTab(
     var showHideNotifGuide by remember { mutableStateOf(false) }
     var showCallingSetupDialog by remember { mutableStateOf(false) }
     var showAntiCallDialog by remember { mutableStateOf(false) }
-    var showViewOncePairingDialog by remember { mutableStateOf(false) }
-    val isSwitchingPairingProfile by viewModel.isSwitchingPairingProfile.collectAsState()
     var isSyncNotifHidden by remember {
         mutableStateOf(WaRealtimeService.isRealtimeStatusNotificationHidden(context))
     }
@@ -5606,8 +5671,7 @@ private fun ToolsVaultTab(
                 matchesSearch("disappearing", "ephemeral", "immunity") ||
                 matchesSearch(stringResource(R.string.settings_applock_row_title), "app lock", "pin", "biometric") ||
                 matchesSearch(stringResource(R.string.settings_allow_screenshots_title), "screenshots", "screen") ||
-                matchesSearch("privacy mode", "hide contact names", "hide profile pictures", "dp", "avatar", "names") ||
-                matchesSearch("view once", "viewonce", "qr", "pairing", "profile", "gallery")
+                matchesSearch("privacy mode", "hide contact names", "hide profile pictures", "dp", "avatar", "names")
             )
         val showCallingSection = showCategory(SettingsCategory.CALLS) && (
             matchesSearch("calling", "voip", "voice", "video", "always ready", "smart warm", "official", "ring", "silence", "unknown", "unsaved", "callers", "anti-call", "record", "pip", "swap", "flip", "preview", "layout")
@@ -5622,7 +5686,7 @@ private fun ToolsVaultTab(
             matchesSearch("theme", "oled", "material you", "accent", "bubble", "font", "wallpaper", "reactions", "emoji", "language", "enter sends")
             )
         val showLooksSection = showCategory(SettingsCategory.APPEARANCE) && (
-            matchesSearch("status", "vertical", "bio", "classic", "compact", "seconds", "time format", "clock", "camera", "badges", "separate groups", "channels", "local contact names", "fallback", "phonebook", "prefer", "navigation bar", "bottom bar", "tabs", "customize")
+            matchesSearch("status", "vertical", "bio", "classic", "compact", "chat preview", "peek", "long press", "popup", "seconds", "time format", "clock", "camera", "badges", "separate groups", "channels", "local contact names", "fallback", "phonebook", "prefer", "navigation bar", "bottom bar", "tabs", "customize")
             )
         val showAlertsSection = showCategory(SettingsCategory.ALERTS) && (
             matchesSearch("notifications", "dm", "group", "preview", "vibrate", "conversation sounds", "chat sounds", "sound", "sync banner", "battery", "unrestricted", "24/7")
@@ -5917,42 +5981,6 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(disappearingImmunity = it) }
-                            }
-                        )
-                        val voProfile = stealth.viewOncePairingProfile
-                        val showVoFallbackBanner = com.wa.beastclient.ui.components.shouldShowViewOnceFallbackBanner(
-                            profile = voProfile,
-                            strippedWarning = bridgeStatus.viewOnceStrippedWarning
-                        )
-                        ExpressiveSegmentedActionRow(
-                            icon = Icons.Rounded.QrCode2,
-                            title = "View Once Mode (QR Pairing)",
-                            subtitle = if (showVoFallbackBanner) {
-                                "WhatsApp blocked View Once on ${voProfile.shortTitle} — tap to switch to ${voProfile.nextFallback().shortTitle}"
-                            } else if (voProfile.isViewOnceCompatible) {
-                                "Active: ${voProfile.title} · QR-only linking"
-                            } else {
-                                "Off (Standard Mode) · Turn on to receive live View Once via QR"
-                            },
-                            badgeText = when {
-                                showVoFallbackBanner -> "Fallback"
-                                voProfile.isViewOnceCompatible -> voProfile.shortTitle
-                                else -> "Off"
-                            },
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onClick = { showViewOncePairingDialog = true }
-                        )
-                        ExpressiveSegmentedSwitchRow(
-                            icon = Icons.Rounded.Image,
-                            title = "Auto-Save View Once to Gallery",
-                            checked = stealth.viewOnceAutoSaveToGallery,
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onInfoClick = {
-                                infoDialogContent = "Auto-Save View Once to Gallery" to
-                                    "Off by default so View Once photos and videos stay private inside Wupp behind App Lock. You can still tap Save manually in the viewer."
-                            },
-                            onCheckedChange = {
-                                viewModel.updateGlobalStealth { c -> c.copy(viewOnceAutoSaveToGallery = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -6447,6 +6475,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(compactChatRows = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = Icons.Rounded.Visibility,
+                            title = "Chat Preview on Long Press",
+                            checked = stealth.chatPreviewOnLongPress,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = "Chat Preview on Long Press" to
+                                    "Long-pressing a chat opens a floating preview popup with quick actions instead of starting multi-select directly. Only reads local messages with no read receipts or online status."
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(chatPreviewOnLongPress = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -7325,16 +7366,6 @@ private fun ToolsVaultTab(
             ownJid = bridgeStatus.ownJid,
             stealth = stealth,
             onDismiss = { showCallingSetupDialog = false }
-        )
-    }
-
-    if (showViewOncePairingDialog) {
-        com.wa.beastclient.ui.components.ViewOncePairingDialog(
-            currentProfile = stealth.viewOncePairingProfile,
-            isLoggedIn = bridgeStatus.isLoggedIn,
-            isSwitching = isSwitchingPairingProfile,
-            onApplyProfile = { target -> viewModel.applyViewOncePairingProfile(target) },
-            onDismiss = { showViewOncePairingDialog = false }
         )
     }
 }

@@ -2,26 +2,16 @@
 
 ## [Unreleased]
 
-## [0.4.1-pre.4] - 2026-11-29
-
-### 🛠️ Fixes
-- Fixed View Once QR pairing dropping right after scanning by waiting for WhatsApp's post-pair reconnect before syncing, aligning mobile/Business QR and handshake profiles, auto-refreshing expired QR sessions, and showing the exact disconnect code on fallback.
-
-## [0.4.1-pre.3] - 2026-11-28
-
-### 🛠️ Fixes
-- Fixed QR code getting stuck on "Switching..." after changing View Once or Standard pairing modes.
-- Fixed QR scanning errors caused by tearing down the fresh connection right after startup and made the **Reload** button work properly while unlinked.
-- Added opt-in **View Once Mode (QR Pairing)** with mobile companion profiles, zero-residue session reset, fallback recovery, and upgraded QR tools (live countdown, brightness boost, Share QR).
-
-## [0.4.1-pre.2] - 2026-11-28
+## [0.4.1-pre.5] - 2026-11-29
 
 ### ✨ Features
-- Added opt-in **View Once Mode (QR Pairing)** with selectable mobile companion profiles, zero-residue session reset (preserving local chats and media), automatic fallback recovery, and private in-app View Once storage.
-- Upgraded the QR linking screen with a live refresh countdown bar, 1-tap full-brightness boost, and **Share QR** for single-phone scanning.
+- Added a **Chat Preview on Long Press** toggle in **Settings → Looks & Layout**.
+- Added active-call **Audio Emojis** heard by both people once a call is answered.
 
 ### 🛠️ Fixes
-- Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry and speed up protobuf builds.
+- Removed the View Once QR pairing modes added after `v0.4.1-pre.1`.
+- Sped up live voice message downloads so incoming voice notes stop spinning.
+- Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry.
 
 ## [0.4.1-pre.1] - 2026-11-28
 
