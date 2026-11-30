@@ -2,15 +2,39 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-01
+
 ### ✨ Features
-- Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
+- Back up and restore your settings, including per-chat settings, to a file or pasted text, on this or another phone (#309, #314).
+- See who viewed your status by tapping the eye on your own status (#266).
+- Pick Auto, Right to left or Left to right text direction for each chat (#299).
+- Long-press any bottom bar tab to move or hide it, or drag tabs into your own order (#316).
+- Added a **Bubble tails** switch under Themes to turn chat bubble tails on or off.
 
 ### ⚡ Improvements
-- Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
+- Archived chats now open on their own screen (#273).
+- Added a **Smooth scrolling (high refresh rate)** option in Appearance (#304).
+- The message box and chat bubbles now follow the text direction, so right-to-left languages look right (#312).
+- New icons for ticks, voice notes, communities, camera reply and view once, plus a new typing animation.
+- Slightly refreshed green shades.
+- Renamed **Classic WhatsApp Theme** to **Classic Flat Style**.
+- Text sizes and rounded corners now follow one consistent scale, and more of the app's text can be translated.
+- Cleaner chat top bar and composer glass, with no dark band or halo (#237).
 
 ### 🛠️ Fixes
-- You can now paste images copied from other apps, and send keyboard GIFs and stickers, straight into a chat (#305).
-- Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
+- Paste images and send keyboard GIFs and stickers straight into a chat, with a caption if you like (#305).
+- Messages from other chats now ring and show a banner while you read a different chat; muted and archived chats stay silent (#303).
+- Meta AI no longer shows up twice, and your old Meta AI chat merges into the working one (#284).
+- Photos from the in-chat camera no longer show up sideways (#292).
+- HEVC, HDR and very large videos are now converted before sending so they play on more phones (#285).
+- Video calls no longer show green or purple blocks, and the self-view stays correct after flipping the camera (#302).
+- Replying to a message now opens the keyboard right away (#311).
+- The reaction bar and message menu no longer overlap (#306).
+- Long-pressing a message with a link now works every time (#275).
+- Voice notes, photos, videos and documents sent as a reply now keep the quoted message (#264).
+
+### 🙏 Credits
+- Thanks to draskoo for help.
 
 ## [0.4.2] - 2026-11-29
 

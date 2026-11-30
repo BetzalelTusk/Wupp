@@ -1760,6 +1760,9 @@ pub async fn send_media_message(
     duration_sec: i32,
     waveform_csv: &str,
     is_gif: bool,
+    quoted_id: &str,
+    quoted_sender: &str,
+    quoted_body: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
@@ -1901,6 +1904,36 @@ pub async fn send_media_message(
                 doc.caption = Some(caption.into());
             }
             message.document_message = MessageField::some(doc);
+        }
+    }
+
+    if !quoted_id.is_empty() {
+        let mut ctx = wa::ContextInfo::default();
+        ctx.stanza_id = Some(quoted_id.to_string());
+        if !quoted_sender.is_empty() {
+            ctx.participant = Some(canonical_jid_str(quoted_sender));
+        }
+        let mut qm = wa::Message::default();
+        qm.conversation = Some(if quoted_body.is_empty() {
+            "Message".to_string()
+        } else {
+            quoted_body.to_string()
+        });
+        ctx.quoted_message = MessageField::from_box(Box::new(qm));
+        if let Some(m) = message.image_message.as_option_mut() {
+            m.context_info = MessageField::some(ctx.clone());
+        }
+        if let Some(m) = message.sticker_message.as_option_mut() {
+            m.context_info = MessageField::some(ctx.clone());
+        }
+        if let Some(m) = message.video_message.as_option_mut() {
+            m.context_info = MessageField::some(ctx.clone());
+        }
+        if let Some(m) = message.audio_message.as_option_mut() {
+            m.context_info = MessageField::some(ctx.clone());
+        }
+        if let Some(m) = message.document_message.as_option_mut() {
+            m.context_info = MessageField::some(ctx);
         }
     }
 
@@ -2330,6 +2363,8 @@ fn resolve_outbound_media_type(
 
     let media_type = if is_voice_note {
         MediaType::Ptt
+    } else if mode_clean == "forcedocument" {
+        MediaType::Document
     } else if is_gif_out {
         MediaType::Gif
     } else if is_sticker_out
@@ -2394,6 +2429,9 @@ mod tests {
 
         let (mt_vid, _, _) = resolve_outbound_media_type("video/mp4", "clip", "original", false, false);
         assert!(matches!(mt_vid, MediaType::Video));
+        let (mt_forced, _, _) =
+            resolve_outbound_media_type("video/mp4", "", "forcedocument", false, false);
+        assert!(matches!(mt_forced, MediaType::Document));
 
         let (mt_vo, vo, _) = resolve_outbound_media_type("image/jpeg", "", "hd:viewonce", false, false);
         assert!(matches!(mt_vo, MediaType::Image));

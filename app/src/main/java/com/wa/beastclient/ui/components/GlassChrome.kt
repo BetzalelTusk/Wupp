@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
@@ -103,6 +104,19 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import com.wa.beastclient.ui.theme.WuppTextSize
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Tune
+import com.wa.beastclient.domain.appearance.DEFAULT_NAV_TAB_ORDER
+import com.wa.beastclient.domain.appearance.sanitizeNavTabOrder
 
 internal enum class ChromeSurfaceStyle {
     LIQUID_GLASS,
@@ -403,11 +417,12 @@ fun WuppGlassTopBar(
     val hasLiveBackdrop = !classicMode && backdropState != null && isRenderEffectSupported()
     val backdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
     val barTint = resolveChromeBarTintColor(colors)
+    // Fading headers need a denser tint than a plain bar, otherwise busy content shows through as mud.
     val barAlpha = resolveChromeBarSurfaceAlpha(
         isDark = colors.isDark,
         renderEffectSupported = hasLiveBackdrop,
         classicMode = classicMode
-    )
+    ).let { if (showBottomDivider) it else maxOf(it, if (colors.isDark) 0.84f else 0.88f) }
 
     val glassBgModifier = if (classicMode) {
         Modifier.background(colors.appSurface)
@@ -422,7 +437,8 @@ fun WuppGlassTopBar(
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     0.0f to Color.Black,
-                                    0.64f to Color.Black,
+                                    0.55f to Color.Black,
+                                    0.78f to Color.Black.copy(alpha = 0.55f),
                                     1.0f to Color.Transparent
                                 ),
                                 blendMode = BlendMode.DstIn
@@ -437,7 +453,6 @@ fun WuppGlassTopBar(
                 shape = { RectangleShape },
                 effects = {
                     if (hasLiveBackdrop) {
-                        vibrancy()
                         blur(16.dp.toPx())
                     }
                 },
@@ -467,7 +482,8 @@ fun WuppGlassTopBar(
                         drawRect(
                             brush = Brush.verticalGradient(
                                 0.0f to barTint.copy(alpha = barAlpha),
-                                0.64f to barTint.copy(alpha = barAlpha * 0.80f),
+                                0.55f to barTint.copy(alpha = barAlpha * 0.92f),
+                                0.78f to barTint.copy(alpha = barAlpha * 0.5f),
                                 1.0f to Color.Transparent
                             )
                         )
@@ -540,78 +556,31 @@ fun WuppGlassBottomBar(
         renderEffectSupported = hasLiveBackdrop,
         classicMode = classicMode
     )
+    // A plain full-width gradient scrim. No blur here: a blurred rectangle behind the floating pill
+    // showed up as a hard-edged dark band, so the fade goes smoothly to transparent instead.
     val glassBgModifier = if (classicMode) {
         Modifier.background(colors.appSurface)
     } else {
-        Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val maskBrush = if (fadeBottom) {
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.32f to Color.Black,
-                        0.76f to Color.Black,
-                        1.0f to Color.Transparent
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.34f to Color.Black,
-                        1.0f to Color.Black
-                    )
-                }
-                drawRect(
-                    brush = maskBrush,
-                    blendMode = BlendMode.DstIn
+        val scrimAlpha = if (hasLiveBackdrop) barAlpha * 0.78f else barAlpha
+        Modifier.drawBehind {
+            val brush = if (fadeBottom) {
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.30f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    0.55f to barTint.copy(alpha = scrimAlpha),
+                    0.80f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    1.0f to Color.Transparent
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.30f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    0.60f to barTint.copy(alpha = scrimAlpha),
+                    1.0f to barTint.copy(alpha = scrimAlpha)
                 )
             }
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { RectangleShape },
-                effects = {
-                    if (hasLiveBackdrop) {
-                        vibrancy()
-                        blur(16.dp.toPx())
-                    }
-                },
-                highlight = {
-                    Highlight(
-                        width = 0.dp,
-                        alpha = 0f,
-                        style = HighlightStyle.Default
-                    )
-                },
-                shadow = {
-                    Shadow(
-                        radius = 0.dp,
-                        color = Color.Transparent
-                    )
-                },
-                innerShadow = {
-                    InnerShadow(
-                        radius = 0.dp,
-                        alpha = 0f
-                    )
-                },
-                onDrawSurface = {
-                    val surfaceBrush = if (fadeBottom) {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.32f to barTint.copy(alpha = barAlpha * 0.85f),
-                            0.76f to barTint.copy(alpha = barAlpha * 0.85f),
-                            1.0f to Color.Transparent
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.34f to barTint.copy(alpha = barAlpha * 0.80f),
-                            1.0f to barTint.copy(alpha = barAlpha)
-                        )
-                    }
-                    drawRect(brush = surfaceBrush)
-                }
-            )
+            drawRect(brush = brush)
+        }
     }
     Box(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.matchParentSize().then(glassBgModifier))
@@ -675,13 +644,22 @@ fun WuppGlassNavBar(
     showLabels: Boolean = true,
     compactIcons: Boolean = false,
     hiddenNavTabs: Set<Int> = emptySet(),
+    navTabOrder: List<Int> = DEFAULT_NAV_TAB_ORDER,
+    onMoveTab: ((tabId: Int, step: Int) -> Unit)? = null,
+    onHideTab: ((tabId: Int) -> Unit)? = null,
+    onEditTabs: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
+    val navIsLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val tabEditingEnabled = onMoveTab != null || onHideTab != null || onEditTabs != null
+    var menuTabId by remember { mutableStateOf<Int?>(null) }
+    val editBarLabel = stringResource(R.string.nav_tab_edit_bar)
     val tabs = remember(
         separateGroupsAndChats,
         separateChannelsTab,
         hiddenNavTabs,
+        navTabOrder,
         unreadChatsCount,
         unreadGroupsCount,
         chatsLabel,
@@ -692,18 +670,28 @@ fun WuppGlassNavBar(
         callsLabel,
         youLabel
     ) {
-        val visible = buildList {
-            if (0 !in hiddenNavTabs) add(GlassNavTab(0, chatsLabel, imageVector = Icons.Rounded.ChatBubble, badgeCount = unreadChatsCount))
-            if (separateGroupsAndChats && 4 !in hiddenNavTabs) {
-                add(GlassNavTab(4, groupsLabel, imageVector = Icons.Rounded.Groups, badgeCount = unreadGroupsCount))
+        val visible = sanitizeNavTabOrder(navTabOrder).mapNotNull { id ->
+            val available = when (id) {
+                4 -> separateGroupsAndChats
+                6 -> separateChannelsTab
+                else -> true
             }
-            if (1 !in hiddenNavTabs) add(GlassNavTab(1, updatesLabel, imageVector = Icons.Rounded.DataUsage))
-            if (separateChannelsTab && 6 !in hiddenNavTabs) {
-                add(GlassNavTab(6, channelsLabel, imageVector = Icons.Rounded.Campaign))
+            if (!available || id in hiddenNavTabs) return@mapNotNull null
+            val label = when (id) {
+                4 -> groupsLabel
+                1 -> updatesLabel
+                6 -> channelsLabel
+                2 -> communitiesLabel
+                5 -> callsLabel
+                3 -> youLabel
+                else -> chatsLabel
             }
-            if (2 !in hiddenNavTabs) add(GlassNavTab(2, communitiesLabel, imageVector = Icons.Rounded.Hub))
-            if (5 !in hiddenNavTabs) add(GlassNavTab(5, callsLabel, imageVector = Icons.Rounded.Call))
-            if (3 !in hiddenNavTabs) add(GlassNavTab(3, youLabel, imageVector = Icons.Rounded.AccountCircle))
+            val badge = when (id) {
+                0 -> unreadChatsCount
+                4 -> unreadGroupsCount
+                else -> 0
+            }
+            GlassNavTab(id, label, imageVector = navTabIcon(id), badgeCount = badge)
         }
         visible.ifEmpty {
             listOf(GlassNavTab(0, chatsLabel, imageVector = Icons.Rounded.ChatBubble, badgeCount = unreadChatsCount))
@@ -747,10 +735,28 @@ fun WuppGlassNavBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .semantics { contentDescription = tab.label }
-                                .clickable { onSelectTab(tab.index) },
+                                .combinedClickable(
+                                    onClick = { onSelectTab(tab.index) },
+                                    onLongClick = if (tabEditingEnabled) {
+                                        {
+                                            menuTabId = tab.index
+                                        }
+                                    } else null,
+                                    onLongClickLabel = if (tabEditingEnabled) editBarLabel else null
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
+                            NavTabLongPressMenu(
+                                expanded = menuTabId == tab.index,
+                                tabId = tab.index,
+                                visibleIds = tabs.map { it.index },
+                                isLtr = navIsLtr,
+                                onDismiss = { menuTabId = null },
+                                onMoveTab = onMoveTab,
+                                onHideTab = onHideTab,
+                                onEditTabs = onEditTabs
+                            )
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -785,7 +791,7 @@ fun WuppGlassNavBar(
                                         Text(
                                             text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
                                             color = colors.brightGreen.contrastingContentColor(),
-                                            fontSize = 9.5.sp,
+                                            fontSize = WuppTextSize.Micro,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -1035,7 +1041,7 @@ fun WuppGlassNavBar(
                             selected && colors.isDark -> Color.White
                             selected -> colors.accentGreen
                             colors.isDark -> Color.White.copy(alpha = 0.86f)
-                            else -> Color(0xFF1F2C34).copy(alpha = 0.78f)
+                            else -> Color(0xFF202B32).copy(alpha = 0.78f)
                         },
                         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "glass_nav_tint_${tab.index}"
@@ -1053,14 +1059,30 @@ fun WuppGlassNavBar(
                             .fillMaxHeight()
                             .clip(CircleShape)
                             .semantics { contentDescription = tab.label }
-                            .clickable(
+                            .combinedClickable(
                                 interactionSource = interactionSource,
                                 indication = null,
-                                onClick = { onSelectTab(tab.index) }
+                                onClick = { onSelectTab(tab.index) },
+                                onLongClick = if (tabEditingEnabled) {
+                                    {
+                                        menuTabId = tab.index
+                                    }
+                                } else null,
+                                onLongClickLabel = if (tabEditingEnabled) editBarLabel else null
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
+                        NavTabLongPressMenu(
+                            expanded = menuTabId == tab.index,
+                            tabId = tab.index,
+                            visibleIds = tabs.map { it.index },
+                            isLtr = navIsLtr,
+                            onDismiss = { menuTabId = null },
+                            onMoveTab = onMoveTab,
+                            onHideTab = onHideTab,
+                            onEditTabs = onEditTabs
+                        )
                         Box(
                             modifier = Modifier.size(width = 40.dp, height = 24.dp),
                             contentAlignment = Alignment.Center
@@ -1101,7 +1123,7 @@ fun WuppGlassNavBar(
                                     Text(
                                         text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
                                         color = colors.brightGreen.contrastingContentColor(),
-                                        fontSize = 9.5.sp,
+                                        fontSize = WuppTextSize.Micro,
                                         lineHeight = 10.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -1182,6 +1204,70 @@ fun WuppGlassNavBar(
                 classicMode = false
             )
         }
+        }
+    }
+}
+
+
+/** Long-press menu on a bottom bar tab: move it, hide it, or open the full editor. */
+@Composable
+private fun NavTabLongPressMenu(
+    expanded: Boolean,
+    tabId: Int,
+    visibleIds: List<Int>,
+    isLtr: Boolean,
+    onDismiss: () -> Unit,
+    onMoveTab: ((tabId: Int, step: Int) -> Unit)?,
+    onHideTab: ((tabId: Int) -> Unit)?,
+    onEditTabs: (() -> Unit)?
+) {
+    val position = visibleIds.indexOf(tabId)
+    // Steps are in tab-list order; on right-to-left layouts the first tab sits on the right.
+    val leftStep = if (isLtr) -1 else 1
+    val canMoveLeft = position >= 0 && (position + leftStep) in visibleIds.indices
+    val canMoveRight = position >= 0 && (position - leftStep) in visibleIds.indices
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        if (onMoveTab != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.nav_tab_move_left)) },
+                leadingIcon = { Icon(Icons.Rounded.ChevronLeft, contentDescription = null) },
+                enabled = canMoveLeft,
+                onClick = {
+                    onDismiss()
+                    onMoveTab(tabId, leftStep)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.nav_tab_move_right)) },
+                leadingIcon = { Icon(Icons.Rounded.ChevronRight, contentDescription = null) },
+                enabled = canMoveRight,
+                onClick = {
+                    onDismiss()
+                    onMoveTab(tabId, -leftStep)
+                }
+            )
+        }
+        if (onHideTab != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.nav_tab_hide)) },
+                leadingIcon = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                enabled = visibleIds.size > 1,
+                onClick = {
+                    onDismiss()
+                    onHideTab(tabId)
+                }
+            )
+        }
+        if (onEditTabs != null) {
+            if (onMoveTab != null || onHideTab != null) HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.nav_tab_edit_bar)) },
+                leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onEditTabs()
+                }
+            )
         }
     }
 }

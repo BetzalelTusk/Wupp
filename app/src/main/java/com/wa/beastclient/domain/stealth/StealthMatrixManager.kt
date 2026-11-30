@@ -131,11 +131,12 @@ data class GlobalStealthConfig(
     val accentColor: WuppAccentColor = WuppAccentColor.DEFAULT,
     val useSystemFont: Boolean = false,
     val quickReactionEmojis: List<String> = StealthMatrixManager.DEFAULT_QUICK_REACTIONS,
-    val classicWhatsAppLook: Boolean = false,
+    val classicFlatLook: Boolean = false,
     val statusVerticalLayout: Boolean = false,
     val alwaysShowContactBio: Boolean = true,
     val compactChatRows: Boolean = false,
     val showSecondsInTimestamps: Boolean = false,
+    val highRefreshRate: Boolean = true,
     val clockFormat: WuppClockFormat = WuppClockFormat.SYSTEM,
     val hideHomeCameraShortcut: Boolean = false,
     val offlineMode: Boolean = false,
@@ -159,6 +160,7 @@ data class GlobalStealthConfig(
     val chatWallpaperOffsetY: Float = 0f,
     val perChatWallpapers: Map<String, ChatWallpaperOverride> = emptyMap(),
     val perChatAutoDownload: Map<String, Int> = emptyMap(),
+    val perChatTextDirection: Map<String, ChatTextDirection> = emptyMap(),
     val autoDownloadEnabled: Boolean = true,
     val autoDownloadMobileMask: Int = StealthMatrixManager.MEDIA_ALL,
     val autoDownloadWifiMask: Int = StealthMatrixManager.MEDIA_ALL,
@@ -177,6 +179,7 @@ data class GlobalStealthConfig(
     val fontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
     val customFontPath: String = "",
     val bubbleCornerRadiusDp: Int = 15,
+    val bubbleTails: Boolean = true,
     val customOutgoingBubbleArgb: Long = 0L,
     val customIncomingBubbleArgb: Long = 0L,
     val vaultLockEnabled: Boolean = false,
@@ -236,6 +239,7 @@ object StealthMatrixManager {
     private const val KEY_CHAT_WALLPAPER_OFFSET_Y = "chat_wallpaper_offset_y"
     private const val KEY_CHAT_WALLPAPER_OVERRIDES = "chat_wallpaper_overrides_json"
     private const val KEY_PER_CHAT_AUTO_DL = "per_chat_auto_dl_json"
+    private const val KEY_PER_CHAT_TEXT_DIR = "per_chat_text_direction_json"
     private const val KEY_USE_SYSTEM_FONT = "use_system_font"
     private const val KEY_QUICK_REACTIONS = "quick_reaction_emojis_json"
     private const val KEY_CLASSIC_LOOK = "classic_whatsapp_look"
@@ -243,6 +247,7 @@ object StealthMatrixManager {
     private const val KEY_ALWAYS_SHOW_BIO = "always_show_contact_bio"
     private const val KEY_COMPACT_CHAT_ROWS = "compact_chat_rows"
     private const val KEY_SHOW_SECONDS_TIME = "show_seconds_timestamps"
+    private const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate"
     private const val KEY_CLOCK_FORMAT = "clock_format_mode"
     private const val KEY_HIDE_HOME_CAMERA = "hide_home_camera_shortcut"
     private const val KEY_OFFLINE_MODE = "offline_mode"
@@ -278,6 +283,7 @@ object StealthMatrixManager {
     private const val KEY_FONT_STYLE = "font_style"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_BUBBLE_CORNER_RADIUS_DP = "bubble_corner_radius_dp"
+    private const val KEY_BUBBLE_TAILS = "bubble_tails"
     private const val KEY_CUSTOM_OUTGOING_BUBBLE_ARGB = "custom_outgoing_bubble_argb"
     private const val KEY_CUSTOM_INCOMING_BUBBLE_ARGB = "custom_incoming_bubble_argb"
     private const val KEY_VAULT_LOCK_ENABLED = "vault_lock_enabled"
@@ -361,11 +367,12 @@ object StealthMatrixManager {
             accentColor = WuppAccentColor.fromStorageKey(prefs.getString(KEY_ACCENT_COLOR, null)),
             useSystemFont = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false),
             quickReactionEmojis = parseQuickReactions(prefs.getString(KEY_QUICK_REACTIONS, null)),
-            classicWhatsAppLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
+            classicFlatLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
             statusVerticalLayout = prefs.getBoolean(KEY_STATUS_VERTICAL, false),
             alwaysShowContactBio = prefs.getBoolean(KEY_ALWAYS_SHOW_BIO, true),
             compactChatRows = prefs.getBoolean(KEY_COMPACT_CHAT_ROWS, false),
             showSecondsInTimestamps = prefs.getBoolean(KEY_SHOW_SECONDS_TIME, false),
+            highRefreshRate = prefs.getBoolean(KEY_HIGH_REFRESH_RATE, true),
             clockFormat = WuppClockFormat.fromStorageKey(prefs.getString(KEY_CLOCK_FORMAT, null)),
             hideHomeCameraShortcut = prefs.getBoolean(KEY_HIDE_HOME_CAMERA, false),
             offlineMode = prefs.getBoolean(KEY_OFFLINE_MODE, false),
@@ -389,6 +396,7 @@ object StealthMatrixManager {
             chatWallpaperOffsetY = prefs.getFloat(KEY_CHAT_WALLPAPER_OFFSET_Y, 0f).coerceIn(-1f, 1f),
             perChatWallpapers = parsePerChatWallpapers(prefs.getString(KEY_CHAT_WALLPAPER_OVERRIDES, null)),
             perChatAutoDownload = parsePerChatAutoDownload(prefs.getString(KEY_PER_CHAT_AUTO_DL, null)),
+            perChatTextDirection = parsePerChatTextDirection(prefs.getString(KEY_PER_CHAT_TEXT_DIR, null)),
             autoDownloadEnabled = prefs.getBoolean(KEY_AUTO_DL_ENABLED, true),
             autoDownloadMobileMask = prefs.getInt(KEY_AUTO_DL_MOBILE, MEDIA_ALL),
             autoDownloadWifiMask = prefs.getInt(KEY_AUTO_DL_WIFI, MEDIA_ALL),
@@ -410,6 +418,7 @@ object StealthMatrixManager {
             ),
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
             bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
+            bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
             customOutgoingBubbleArgb = prefs.getLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, 0L),
             customIncomingBubbleArgb = prefs.getLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, 0L),
             vaultLockEnabled = prefs.getBoolean(KEY_VAULT_LOCK_ENABLED, false),
@@ -447,11 +456,12 @@ object StealthMatrixManager {
                 )
                 .putBoolean(KEY_USE_SYSTEM_FONT, updated.useSystemFont)
                 .putString(KEY_QUICK_REACTIONS, encodeQuickReactions(updated.quickReactionEmojis))
-                .putBoolean(KEY_CLASSIC_LOOK, updated.classicWhatsAppLook)
+                .putBoolean(KEY_CLASSIC_LOOK, updated.classicFlatLook)
                 .putBoolean(KEY_STATUS_VERTICAL, updated.statusVerticalLayout)
                 .putBoolean(KEY_ALWAYS_SHOW_BIO, updated.alwaysShowContactBio)
                 .putBoolean(KEY_COMPACT_CHAT_ROWS, updated.compactChatRows)
                 .putBoolean(KEY_SHOW_SECONDS_TIME, updated.showSecondsInTimestamps)
+                .putBoolean(KEY_HIGH_REFRESH_RATE, updated.highRefreshRate)
                 .putString(KEY_CLOCK_FORMAT, updated.clockFormat.storageKey)
                 .putBoolean(KEY_HIDE_HOME_CAMERA, updated.hideHomeCameraShortcut)
                 .putBoolean(KEY_OFFLINE_MODE, updated.offlineMode)
@@ -475,6 +485,7 @@ object StealthMatrixManager {
                 .putFloat(KEY_CHAT_WALLPAPER_OFFSET_Y, updated.chatWallpaperOffsetY)
                 .putString(KEY_CHAT_WALLPAPER_OVERRIDES, encodePerChatWallpapers(updated.perChatWallpapers))
                 .putString(KEY_PER_CHAT_AUTO_DL, encodePerChatAutoDownload(updated.perChatAutoDownload))
+                .putString(KEY_PER_CHAT_TEXT_DIR, encodePerChatTextDirection(updated.perChatTextDirection))
                 .putBoolean(KEY_AUTO_DL_ENABLED, updated.autoDownloadEnabled)
                 .putInt(KEY_AUTO_DL_MOBILE, updated.autoDownloadMobileMask)
                 .putInt(KEY_AUTO_DL_WIFI, updated.autoDownloadWifiMask)
@@ -493,6 +504,7 @@ object StealthMatrixManager {
                 .putString(KEY_FONT_STYLE, updated.fontStyle.storageKey)
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
                 .putInt(KEY_BUBBLE_CORNER_RADIUS_DP, updated.bubbleCornerRadiusDp.coerceIn(4, 24))
+                .putBoolean(KEY_BUBBLE_TAILS, updated.bubbleTails)
                 .putLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, updated.customOutgoingBubbleArgb)
                 .putLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, updated.customIncomingBubbleArgb)
                 .putBoolean(KEY_VAULT_LOCK_ENABLED, updated.vaultLockEnabled)
@@ -516,6 +528,7 @@ object StealthMatrixManager {
         KEY_CHAT_WALLPAPER_OFFSET_Y,
         KEY_CHAT_WALLPAPER_OVERRIDES,
         KEY_PER_CHAT_AUTO_DL,
+        KEY_PER_CHAT_TEXT_DIR,
         KEY_HIDDEN_GALLERY_JIDS,
         KEY_VISIBLE_GALLERY_JIDS,
         KEY_PRIMARY_HEARTBEAT_MS,
@@ -710,6 +723,36 @@ object StealthMatrixManager {
                 }
             }
             cfg.copy(hiddenGalleryJids = hidden, visibleGalleryJids = visible)
+        }
+    }
+
+    /**
+     * Applies per-chat auto-download masks and gallery overrides from a settings backup in one write.
+     * [galleryVisible]: true = visible, false = hidden. Local only.
+     */
+    fun importPerChatOverrides(autoDownload: Map<String, Int>, galleryVisible: Map<String, Boolean>) {
+        if (autoDownload.isEmpty() && galleryVisible.isEmpty()) return
+        updateConfig { cfg ->
+            val dl = cfg.perChatAutoDownload.toMutableMap()
+            autoDownload.forEach { (jid, mask) -> if (jid.isNotBlank()) dl[jid] = mask.coerceIn(MEDIA_NONE, MEDIA_ALL) }
+            val hidden = cfg.hiddenGalleryJids.toMutableSet()
+            val visible = cfg.visibleGalleryJids.toMutableSet()
+            galleryVisible.forEach { (jid, show) ->
+                if (jid.isBlank()) return@forEach
+                if (show) {
+                    hidden.remove(jid)
+                    visible.add(jid)
+                } else {
+                    visible.remove(jid)
+                    hidden.add(jid)
+                }
+            }
+            cfg.copy(perChatAutoDownload = dl, hiddenGalleryJids = hidden, visibleGalleryJids = visible)
+        }
+        autoDownload.forEach { (jid, mask) ->
+            runCatching {
+                com.wa.bridge.whatsbridge.Whatsbridge.setChatAutoDownload(jid, mask.coerceIn(MEDIA_NONE, MEDIA_ALL))
+            }
         }
     }
 
@@ -912,6 +955,18 @@ object StealthMatrixManager {
         }
         runCatching {
             com.wa.bridge.whatsbridge.Whatsbridge.setChatAutoDownload(chatJid, mask ?: -1)
+        }
+    }
+
+    fun getPerChatTextDirection(chatJid: String, cfg: GlobalStealthConfig = _config.value): ChatTextDirection =
+        cfg.perChatTextDirection[chatJid] ?: ChatTextDirection.AUTO
+
+    fun setPerChatTextDirection(chatJid: String, mode: ChatTextDirection) {
+        if (chatJid.isBlank()) return
+        updateConfig { cfg ->
+            val next = cfg.perChatTextDirection.toMutableMap()
+            if (mode == ChatTextDirection.AUTO) next.remove(chatJid) else next[chatJid] = mode
+            cfg.copy(perChatTextDirection = next)
         }
     }
 

@@ -76,13 +76,14 @@ import com.wa.beastclient.ui.screens.HomeScreen
 import com.wa.beastclient.ui.screens.LinkDeviceScreen
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocaleHelper
-import com.wa.beastclient.ui.theme.WhatsAppTheme
+import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.components.ForwardMessageDialog
 import com.wa.bridge.whatsbridge.Whatsbridge
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
+import com.wa.beastclient.ui.theme.WuppRadius
 
 data class IncomingShareData(
     val text: String? = null,
@@ -144,6 +145,14 @@ class MainActivity : FragmentActivity() {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.wa.beastclient.ui.theme.applyHighRefreshRate(
+            this,
+            StealthMatrixManager.config.value.highRefreshRate
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -163,7 +172,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val isNativeLoaded = remember { Whatsbridge.isNativeLoaded }
             if (!isNativeLoaded) {
-                WhatsAppTheme(
+                WuppTheme(
                     themeMode = com.wa.beastclient.ui.theme.WuppThemeMode.AMOLED,
                     assetManager = assets
                 ) {
@@ -191,6 +200,9 @@ class MainActivity : FragmentActivity() {
             }
             val vm: MainViewModel = viewModel()
             val stealth by vm.stealthConfig.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(stealth.highRefreshRate) {
+                com.wa.beastclient.ui.theme.applyHighRefreshRate(this@MainActivity, stealth.highRefreshRate)
+            }
             val appLockConfig by vm.appLockConfig.collectAsState()
             val isAppLocked by vm.isAppLocked.collectAsState()
             val bridgeStatus by vm.bridgeStatus.collectAsState()
@@ -301,7 +313,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            WhatsAppTheme(
+            WuppTheme(
                 themeMode = stealth.themeMode,
                 accentColor = stealth.accentColor,
                 pureBlackOled = stealth.pureBlackOled,
@@ -315,7 +327,7 @@ class MainActivity : FragmentActivity() {
                 showSecondsInTimestamps = stealth.showSecondsInTimestamps,
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
-                classicUi = stealth.classicWhatsAppLook,
+                classicUi = stealth.classicFlatLook,
                 assetManager = assets
             ) {
                 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -348,7 +360,7 @@ class MainActivity : FragmentActivity() {
                                 contentDescription = "Wupp",
                                 modifier = Modifier
                                     .size(76.dp)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.XXLarge))
                             )
                             Spacer(modifier = Modifier.height(22.dp))
                             @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -564,14 +576,12 @@ class MainActivity : FragmentActivity() {
                                                 ?.takeIf { it.isNotBlank() }
                                                 ?: data.mimeType
                                             val staged = vm.stageMediaForPreview(u, perUriMime) ?: continue
-                                            for (targetJid in targetJids) {
-                                                vm.sendStagedMedia(
-                                                    chatJid = targetJid,
-                                                    staged = staged,
-                                                    caption = data.text.orEmpty(),
-                                                    qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD
-                                                )
-                                            }
+                                            vm.sendStagedMediaToChats(
+                                                targets = targetJids,
+                                                staged = staged,
+                                                caption = data.text.orEmpty(),
+                                                qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD
+                                            )
                                         }
                                     }
                                 } else if (!data.text.isNullOrBlank()) {
