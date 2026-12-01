@@ -4041,6 +4041,7 @@ private fun ChatListRow(
             .padding(horizontal = if (selected) 10.dp else 14.dp, vertical = rowVerticalPad),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val avatarMorphShape = com.wa.beastclient.ui.components.rememberAvatarSelectionMorphShape(selected = selected)
         Box(
             modifier = Modifier
                 .size(avatarSize)
@@ -4049,12 +4050,14 @@ private fun ChatListRow(
                     onLongClick = onRowLongClick
                 )
         ) {
-            ContactAvatar(
-                jid = chat.jid,
-                avatarPath = chat.avatarPath,
-                isGroup = chat.isGroup,
-                size = avatarSize
-            )
+            Box(modifier = Modifier.clip(avatarMorphShape)) {
+                ContactAvatar(
+                    jid = chat.jid,
+                    avatarPath = chat.avatarPath,
+                    isGroup = chat.isGroup,
+                    size = avatarSize
+                )
+            }
             if (selected) {
                 Box(
                     modifier = Modifier
