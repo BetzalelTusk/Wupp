@@ -7,6 +7,7 @@
 - Links in chats and groups now show a preview card with the page title, description and image, and links you send get one too (you can remove it before sending).
 
 ### ⚡ Improvements
+- Settings now open on a clean sectioned landing — tap a category (Account, Privacy, Calls, Media, Appearance, Notifications, Help & updates) to see just those settings, instead of one long scrolling page. Search still looks across everything.
 - React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).
 - Cleaner call list: call-back buttons now sit in tidy circular tints, and missed calls read in red.
 - Voice messages: the play button now lines up with the waveform instead of sitting low.
