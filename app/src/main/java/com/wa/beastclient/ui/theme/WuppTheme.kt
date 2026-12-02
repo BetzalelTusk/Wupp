@@ -53,7 +53,7 @@ enum class WuppThemeMode(
     companion object {
         fun fromStorageKey(key: String?, legacyDarkFallback: Boolean): WuppThemeMode {
             entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) }?.let { return it }
-            return if (legacyDarkFallback) AMOLED else LIGHT
+            return if (legacyDarkFallback) DARK else LIGHT
         }
     }
 }
@@ -209,23 +209,24 @@ data class WaColors(
 val WaDarkColors = WaColors(
     themeMode = WuppThemeMode.DARK,
     isDark = true,
-    chatCanvas = Color(0xFF0B0E11),
-    appSurface = Color(0xFF0B0E11),
-    elevatedBar = Color(0xFF171C20),
-    outgoingBubble = Color(0xFF1A4A38),
-    incomingBubble = Color(0xFF1F2428),
-    accentGreen = Color(0xFF0FA58A),
-    brightGreen = Color(0xFF2BC46D),
-    blueTick = Color(0xFF4FB3E8),
-    textPrimary = Color(0xFFF3F6F8),
-    textSecondary = Color(0xFF97A1A8),
-    pillActiveBg = Color(0xFF0A332C),
-    pillActiveText = Color(0xFF2BC46D),
-    pillInactiveBg = Color(0xFF1C2328),
+    // WhatsApp-style dark palette (deep blue-grey canvas, teal-green bubbles).
+    chatCanvas = Color(0xFF0B141A),
+    appSurface = Color(0xFF111B21),
+    elevatedBar = Color(0xFF1F2C34),
+    outgoingBubble = Color(0xFF005C4B),
+    incomingBubble = Color(0xFF202C33),
+    accentGreen = Color(0xFF00A884),
+    brightGreen = Color(0xFF21C063),
+    blueTick = Color(0xFF53BDEB),
+    textPrimary = Color(0xFFE9EDEF),
+    textSecondary = Color(0xFF8696A0),
+    pillActiveBg = Color(0xFF103529),
+    pillActiveText = Color(0xFFD8FDD2),
+    pillInactiveBg = Color(0xFF202C33),
     antiDeleteRed = Color(0xFFF15C6D),
     warningAmber = Color(0xFFFFB74D),
     quotedBg = Color(0x45000000),
-    divider = Color(0xFF1D242A),
+    divider = Color(0xFF222D34),
     mediaScrim = Color(0x66000000),
     doodleColor = Color.White,
     doodleTintAlpha = 0.068f
@@ -234,23 +235,24 @@ val WaDarkColors = WaColors(
 val WaLightColors = WaColors(
     themeMode = WuppThemeMode.LIGHT,
     isDark = false,
+    // WhatsApp-style light palette (beige chat canvas, pale-green outgoing bubbles).
     chatCanvas = Color(0xFFEFEAE2),
     appSurface = Color(0xFFFFFFFF),
-    elevatedBar = Color(0xFFF1F3F5),
-    outgoingBubble = Color(0xFFDCF5D4),
+    elevatedBar = Color(0xFFF0F2F5),
+    outgoingBubble = Color(0xFFD9FDD3),
     incomingBubble = Color(0xFFFFFFFF),
-    accentGreen = Color(0xFF0A7D68),
-    brightGreen = Color(0xFF22A464),
-    blueTick = Color(0xFF4FB3E8),
-    textPrimary = Color(0xFF121A1F),
-    textSecondary = Color(0xFF6A7880),
+    accentGreen = Color(0xFF008069),
+    brightGreen = Color(0xFF1DAA61),
+    blueTick = Color(0xFF53BDEB),
+    textPrimary = Color(0xFF111B21),
+    textSecondary = Color(0xFF667781),
     pillActiveBg = Color(0xFFD8FDD2),
-    pillActiveText = Color(0xFF15603E),
-    pillInactiveBg = Color(0xFFF1F3F5),
+    pillActiveText = Color(0xFF0A3B1F),
+    pillInactiveBg = Color(0xFFF0F2F5),
     antiDeleteRed = Color(0xFFD32F2F),
     warningAmber = Color(0xFFE65100),
     quotedBg = Color(0x14000000),
-    divider = Color(0xFFE8ECEE),
+    divider = Color(0xFFE9EDEF),
     mediaScrim = Color(0x66000000),
     doodleColor = Color(0xFF8C8275),
     doodleTintAlpha = 0.18f

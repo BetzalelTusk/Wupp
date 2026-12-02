@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.4.3-wa.1] - 2026-12-01
+
+### 🎨 Appearance (fork)
+- Flat, solid top and bottom bars are now the default instead of the floating glass bar. You can still switch back under Customize Looks.
+- Dark is now the default theme instead of pure-black AMOLED.
+- Dark and Light themes use WhatsApp-style colors for bubbles, backgrounds, ticks and the selected tab.
+- The bottom bar now matches the screen background.
+
 ## [0.4.3] - 2026-12-01
 
 ### ✨ Features

@@ -44,9 +44,11 @@ class WatusiFeaturesUnitTest {
     }
 
     @Test
-    fun amoledIsDefaultThemeMode() {
-        assertEquals(WuppThemeMode.AMOLED, com.wa.beastclient.domain.stealth.GlobalStealthConfig().themeMode)
-        assertEquals(WuppThemeMode.AMOLED, WuppThemeMode.fromStorageKey(null, legacyDarkFallback = true))
+    fun darkIsDefaultThemeModeWithClassicFlatLook() {
+        val defaults = com.wa.beastclient.domain.stealth.GlobalStealthConfig()
+        assertEquals(WuppThemeMode.DARK, defaults.themeMode)
+        assertEquals(true, defaults.classicFlatLook)
+        assertEquals(WuppThemeMode.DARK, WuppThemeMode.fromStorageKey(null, legacyDarkFallback = true))
         assertEquals(WuppThemeMode.LIGHT, WuppThemeMode.fromStorageKey(null, legacyDarkFallback = false))
         assertEquals(WuppThemeMode.DARK, WuppThemeMode.fromStorageKey("dark", legacyDarkFallback = true))
     }

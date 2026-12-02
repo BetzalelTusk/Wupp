@@ -715,7 +715,8 @@ fun WuppGlassNavBar(
 
     if (classicMode) {
         androidx.compose.material3.Surface(
-            color = colors.elevatedBar,
+            // Same color as the screen behind it, like WhatsApp's bottom bar.
+            color = colors.appSurface,
             tonalElevation = 0.dp,
             modifier = modifier.fillMaxWidth()
         ) {

@@ -33,10 +33,10 @@ class WuppThemeContrastTest {
         val darkInkLum = relativeLuminance(0xFF0C1317)
 
         val paletteColors = listOf(
-            "Dark accentGreen" to 0xFF0FA58AL,
-            "Dark brightGreen" to 0xFF2BC46DL,
-            "Light accentGreen" to 0xFF0A7D68L,
-            "Light brightGreen" to 0xFF22A464L,
+            "Dark accentGreen" to 0xFF00A884L,
+            "Dark brightGreen" to 0xFF21C063L,
+            "Light accentGreen" to 0xFF008069L,
+            "Light brightGreen" to 0xFF1DAA61L,
             "AMOLED accentGreen" to 0xFF00C49AL,
             "AMOLED brightGreen" to 0xFF2BC46DL,
             "Aurora accentGreen" to 0xFF00E5B8L,
